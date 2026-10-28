@@ -1,0 +1,19 @@
+@import "tailwindcss" @theme {
+  /* Main background color for dark mode base layout */
+  --color-chrome-main-bg: #202124;
+
+  /* Toolbar / New Tab Page (NTP) background color */
+  --color-chrome-toolbar: #292a2d;
+
+  /* Elevated surface or card background color */
+  --color-chrome-surface: #3c4043;
+
+  /* Primary text color (high emphasis) */
+  --color-chrome-text-primary: #e8eaed;
+
+  /* Secondary / muted text color (medium emphasis) */
+  --color-chrome-text-secondary: #9aa0a6;
+
+  /* Accent blue color for links and interactive highlights */
+  --color-chrome-link: #8ab4f8;
+}

@@ -4,8 +4,17 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import User from "../../icons/User";
 import KeyRound from "../../icons/KeyRound";
+import { Link } from "react-router";
+import { Navigate } from "react-router";
+import { useState } from "react";
 function LoginPage() {
+  const [login, setLogin] = useState(false);
   const formRef = useRef();
+
+  switch (login) {
+    case true:
+      return <Navigate to={"/dashboard"} replace={true}></Navigate>;
+  }
   return (
     <>
       <title>Login</title>
@@ -38,6 +47,15 @@ function LoginPage() {
               placeholder="password"
             />
           </div>
+          <h2 className="text-[#9aa0a6] -my-0.5">
+            Not Logged In Yet?{" "}
+            <Link
+              to={"/"}
+              className="text-[#8ab4f8] hover:underline transition-all"
+            >
+              Register
+            </Link>
+          </h2>
           <button
             className="bg-[#8ab4f8] px-6 py-2.5 rounded-md hover:scale-105 active:scale-105 transition-transform mt-2.5 cursor-pointer"
             onClick={(e) => {
@@ -49,6 +67,7 @@ function LoginPage() {
                 .post("/users/login", data)
                 .then((res) => {
                   toast.success("Welcome!");
+                  setLogin(true);
                   const token = res.data.token;
                   document.cookie = `token=${token};expires=${new Date(Date.now() * 1000 * 24 * 60 * 60 * 7).toUTCString()};path=/;`;
                 })

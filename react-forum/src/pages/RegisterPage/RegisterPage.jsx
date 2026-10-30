@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import "./RegisterPage.css";
 import axios from "axios";
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import toast from "react-hot-toast";
 import User from "../../icons/User";
 import KeyRound from "../../icons/KeyRound";
+import Ticket from "../../icons/Ticket";
+
 function RegisterPage() {
   const [login, setLogin] = useState(false);
   const formRef = useRef();
@@ -27,6 +29,7 @@ function RegisterPage() {
               <User></User>
             </label>
             <input
+              required={true}
               type="text"
               name="username"
               id="username"
@@ -39,6 +42,7 @@ function RegisterPage() {
               <KeyRound></KeyRound>
             </label>
             <input
+              required={true}
               type="password"
               name="password"
               id="password"
@@ -46,7 +50,31 @@ function RegisterPage() {
               placeholder="password"
             />
           </div>
+          <div className="sm:w-86 w-78 ring-2 ring-[#292a2d] has-focus:ring-[#8ab4f8] has-focus:ring-3 transition-all rounded-md text-[#e8eaed] flex items-center">
+            <label htmlFor="ticket" className="mr-1.5">
+              <Ticket></Ticket>
+            </label>
+            <input
+              required={true}
+              type="text"
+              name="ticket"
+              id="ticket"
+              className="focus:outline-0 py-2 pl-1 w-full"
+              placeholder="invite code"
+            />
+          </div>
+          <h2 className="text-[#9aa0a6] -my-0.5">
+            Already SignedUp?{" "}
+            <Link
+              to={"/login"}
+              className="text-[#8ab4f8] hover:underline transition-all"
+            >
+              Login
+            </Link>
+          </h2>
+
           <button
+            type="submit"
             className="bg-[#8ab4f8] px-6 py-2.5 rounded-md hover:scale-105 active:scale-105 transition-transform mt-2.5 cursor-pointer"
             onClick={(e) => {
               e.preventDefault();

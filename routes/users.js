@@ -5,13 +5,21 @@ const bycrypt = require("bcrypt");
 const Users = require("../models/users");
 const jwt = require("jsonwebtoken");
 const auth = require("../middlewares/auth");
+const Ticket = require("../models/tickets");
+
 //create account
 router.post("/signup", async (req, res) => {
-  const { username, password } = req.body;
+  const { username, password, ticket } = req.body;
   const scheme = Joi.object({
     username: Joi.string().min(5).required(),
     password: Joi.string().min(5).required(),
+    ticket: Joi.string().required(),
   });
+  const ticketValidate = await Ticket.findOne({ where: { code: ticket } });
+  if (!ticketValidate) {
+    res.status(401).json({ ok: false, message: "invalid invite code" });
+    return;
+  }
 
   const user = await Users.findOne({
     where: {
@@ -22,16 +30,21 @@ router.post("/signup", async (req, res) => {
     res.status(401).json({ ok: false, message: "username already exists" });
     return;
   }
-  const { error } = scheme.validate({ username: username, password: password });
+  const { error } = scheme.validate({
+    username: username,
+    password: password,
+    ticket: ticket,
+  });
   if (error) {
     res.status(401).json({ ok: false, message: error.message });
     return;
   }
   const hashedPassword = await bycrypt.hash(password, 10);
   await Users.create({ username: username, password: hashedPassword });
+  ticketValidate.destroy();
   res.status(201).send({ ok: true, message: "user created successfully" });
 });
-module.exports = router;
+
 //all users
 router.get("/", auth, async (req, res) => {
   const users = await Users.findAll();
@@ -42,7 +55,7 @@ router.get("/", auth, async (req, res) => {
   );
 });
 //auth checker
-router.get("/auth", auth, (req, res) => {
+router.get("/auth", (req, res) => {
   const token = req.headers?.authorization?.split(" ")[1];
   try {
     jwt.verify(token, process.env.SECRET_KEY);
@@ -74,3 +87,8 @@ router.post("/login", async (req, res) => {
   );
   res.status(200).json({ ok: true, token: token });
 });
+// router.get("/decode", (req, res) => {
+//   const token = req.headers.authorization.split(" ")[1];
+//   console.log(jwt.decode(token));
+// });
+module.exports = router;

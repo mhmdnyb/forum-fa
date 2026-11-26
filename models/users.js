@@ -18,5 +18,15 @@ const Users = database.define("users", {
     unique: false,
     allowNull: false,
   },
+  Image: {
+    type: DataTypes.STRING,
+    unique: false,
+    allowNull: true,
+  },
+  refToken: {
+    type: DataTypes.STRING,
+    unique: true,
+    allowNull: true,
+  },
 });
 module.exports = Users;

@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --animate-fade: fade 300ms ease-in-out 1 forwards;
+  @keyframes fade {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  --color-chrome-main-bg: #202124;
+  --color-chrome-toolbar: #292a2d;
+  --color-chrome-surface: #3c4043;
+  --color-chrome-text-primary: #e8eaed;
+  --color-chrome-text-secondary: #9aa0a6;
+  --color-chrome-link: #8ab4f8;
+}

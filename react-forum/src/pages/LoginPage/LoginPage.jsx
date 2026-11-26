@@ -7,6 +7,7 @@ import KeyRound from "../../icons/KeyRound";
 import { Link } from "react-router";
 import { Navigate } from "react-router";
 import { useState } from "react";
+import Cookies from "js-cookie";
 function LoginPage() {
   const [login, setLogin] = useState(false);
   const formRef = useRef();
@@ -68,8 +69,10 @@ function LoginPage() {
                 .then((res) => {
                   toast.success("Welcome!");
                   setLogin(true);
-                  const token = res.data.token;
-                  document.cookie = `token=${token};expires=${new Date(Date.now() * 1000 * 24 * 60 * 60 * 7).toUTCString()};path=/;`;
+                  const { token, refreshToken } = res.data;
+
+                  Cookies.set("token", token, { expires: 7 });
+                  Cookies.set("refreshToken", refreshToken, { expires: 14 });
                 })
                 .catch((err) => {
                   toast.error(err.response.data.message);

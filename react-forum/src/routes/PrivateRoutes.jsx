@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router";
 import auth from "../services/auth";
+
+import Cookies from "js-cookie";
 function PrivateRoutes() {
   const [user, setUser] = useState("pending");
   useEffect(() => {
@@ -10,6 +12,11 @@ function PrivateRoutes() {
     return <div>Loading</div>;
   }
   if (user) {
+    const cookies = Cookies.get();
+    for (let cookie in cookies) {
+      Cookies.remove(cookie);
+    }
+
     return <Navigate to={"/"} replace={"true"}></Navigate>;
   } else {
     return <Outlet></Outlet>;

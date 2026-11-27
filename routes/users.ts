@@ -1,14 +1,19 @@
-const express = require("express");
+import express from "express";
 const router = express.Router();
-const Joi = require("joi");
-const bycrypt = require("bcrypt");
-const Users = require("../models/users");
-const jwt = require("jsonwebtoken");
-const auth = require("../middlewares/auth");
-const Ticket = require("../models/tickets");
-const handleUsername = require("../services/handleUsername");
-const handlePassword = require("../services/handlePassword");
-const Multer = require("multer");
+import Joi from "joi";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+import { prisma } from "../lib/prisma";
+import auth from "../middlewares/auth";
+import Multer from "multer";
+import handlePassword from "../services/handlePassword";
+import handleUsername from "../services/handleUsername";
+
+interface AuthTokenPayload extends jwt.JwtPayload {
+  username: string;
+  id: number;
+}
+
 const storage = Multer.diskStorage({
   destination: function (req, file, cb) {
     cb(null, "uploads/");
@@ -31,13 +36,15 @@ router.post("/signup", async (req, res) => {
     password: Joi.string().min(5).required(),
     ticket: Joi.string().required(),
   });
-  const ticketValidate = await Ticket.findOne({ where: { code: ticket } });
+  const ticketValidate = await prisma.tickets.findFirst({
+    where: { code: ticket },
+  });
   if (!ticketValidate) {
     res.status(401).json({ ok: false, message: "invalid invite code" });
     return;
   }
 
-  const user = await Users.findOne({
+  const user = await prisma.users.findFirst({
     where: {
       username: username,
     },
@@ -55,18 +62,23 @@ router.post("/signup", async (req, res) => {
     res.status(401).json({ ok: false, message: error.message });
     return;
   }
-  const hashedPassword = await bycrypt.hash(password, 10);
-  await Users.create({ username: username, password: hashedPassword });
-  ticketValidate.destroy();
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  await prisma.users.create({
+    data: { username: username, password: hashedPassword },
+  });
+  await prisma.tickets.delete({
+    where: { code: ticket },
+  });
   res.status(201).send({ ok: true, message: "user created successfully" });
 });
 
 //all users
 router.get("/", auth, async (req, res) => {
-  const users = await Users.findAll();
+  const users = await prisma.users.findMany();
   res.json(
     users.map((user) => {
-      return { ...user.dataValues, password: null };
+      return { ...user, password: null };
     }),
   );
 });
@@ -74,11 +86,11 @@ router.get("/", auth, async (req, res) => {
 router.post("/auth", async (req, res) => {
   const token = req.headers?.authorization?.split(" ")[1];
   const { refreshToken } = req.body;
-  const { username, id } = jwt.decode(token);
-  const dbQuery = await Users.findOne({ where: { id: id } });
+  const { username, id } = jwt.decode(token as string) as AuthTokenPayload;
+  const dbQuery = await prisma.users.findFirstOrThrow({ where: { id: id } });
 
   try {
-    jwt.verify(token, process.env.SECRET_KEY);
+    jwt.verify(token as string, process.env.SECRET_KEY as string);
 
     res.status(200).json({ ok: true });
   } catch (error) {
@@ -86,7 +98,7 @@ router.post("/auth", async (req, res) => {
       res.status(201).json({
         token: jwt.sign(
           { username: username, id: id },
-          process.env.SECRET_KEY,
+          process.env.SECRET_KEY as string,
           { expiresIn: "15m" },
         ),
       });
@@ -98,7 +110,7 @@ router.post("/auth", async (req, res) => {
 //logging in
 router.post("/login", async (req, res) => {
   const { username, password } = req.body;
-  const user = await Users.findOne({
+  const user = await prisma.users.findFirst({
     where: {
       username: username,
     },
@@ -107,22 +119,28 @@ router.post("/login", async (req, res) => {
     res.status(404).json({ ok: false, message: "user not found" });
     return;
   }
-  const checkPassword = await bycrypt.compare(password, user.password);
+  const checkPassword = await bcrypt.compare(password, user.password);
   if (!checkPassword) {
     res.status(404).json({ ok: false, message: "wrong password" });
     return;
   }
   const token = jwt.sign(
     { username: username, id: user.id },
-    process.env.SECRET_KEY,
-    { expiresIn: "10s" },
+    process.env.SECRET_KEY as string,
+    { expiresIn: "15m" },
   );
   const refreshToken = jwt.sign(
     { username: username, id: user.id },
-    process.env.REF_KEY,
+    process.env.REF_KEY as string,
     { expiresIn: "14d" },
   );
-  user.update({ refToken: refreshToken });
+
+  await prisma.users.update({
+    where: {
+      username: username,
+    },
+    data: { refToken: refreshToken },
+  });
 
   res.status(200).json({ ok: true, token: token, refreshToken: refreshToken });
 });
@@ -130,7 +148,7 @@ router.post("/login", async (req, res) => {
 //   const token = req.headers.authorization.split(" ")[1];
 //   console.log(jwt.decode(token));
 // });
-const util = require("util");
+import util from "util";
 const uploadAsync = util.promisify(upload);
 
 router.put("/update", auth, async (req, res) => {
@@ -142,16 +160,16 @@ router.put("/update", auth, async (req, res) => {
 
     // Prefer req.user.id if your `auth` middleware sets it; otherwise fallback to token
     const token = req.headers.authorization?.split(" ")[1];
-    const jwtData = req.user || jwt.decode(token);
+    const jwtData = jwt.decode(token as string) as AuthTokenPayload;
 
-    const user = await Users.findOne({ where: { id: jwtData.id } });
+    const user = await prisma.users.findFirst({ where: { id: jwtData.id } });
     if (!user) {
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 
     // 2. Handle username update (avoid sending `res` inside the helper)
     if (username) {
-      await handleUsername(username, jwtData.id);
+      await handleUsername(username, jwtData.id, res);
     }
 
     // 3. Handle password update only when both fields are present
@@ -162,7 +180,7 @@ router.put("/update", auth, async (req, res) => {
           .status(400)
           .json({ ok: false, message: "Current password is incorrect" });
       }
-      await handlePassword(user, newPassword, jwtData.id);
+      await handlePassword(user, newPassword, jwtData.id, res);
     }
 
     // 4. Send a single response once all operations succeed
@@ -174,10 +192,11 @@ router.put("/update", auth, async (req, res) => {
     if (err instanceof Multer.MulterError) {
       return res.status(400).json({ ok: false, message: err.message });
     }
+    const message = err instanceof Error ? err.message : "Server error";
     return res
       .status(500)
-      .json({ ok: false, message: err.message || "Server error" });
+      .json({ ok: false, message: message || "Server error" });
   }
 });
 
-module.exports = router;
+export default router;

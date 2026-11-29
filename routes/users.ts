@@ -84,27 +84,50 @@ router.get("/", auth, async (req, res) => {
 });
 //auth checker
 router.post("/auth", async (req, res) => {
-  const token = req.headers?.authorization?.split(" ")[1];
-  const { refreshToken } = req.body;
-  const { username, id } = jwt.decode(token as string) as AuthTokenPayload;
-  const dbQuery = await prisma.users.findFirstOrThrow({ where: { id: id } });
+  const refreshToken = req.cookies?.refreshToken as string | undefined;
+  if (!refreshToken) {
+    res.status(403).json({ ok: false });
+    return;
+  }
+
+  let refreshPayload: AuthTokenPayload;
+  try {
+    refreshPayload = jwt.verify(
+      refreshToken,
+      process.env.REF_KEY as string,
+    ) as AuthTokenPayload;
+  } catch {
+    res.status(403).json({ ok: false });
+    return;
+  }
+
+  const dbQuery = await prisma.users.findFirst({
+    where: { id: refreshPayload.id },
+  });
+  if (!dbQuery || dbQuery.refToken !== refreshToken) {
+    res.status(403).json({ ok: false });
+    return;
+  }
+
+  const token =
+    req.headers?.authorization?.split(" ")[1] ||
+    (req.cookies?.token as string | undefined);
 
   try {
-    jwt.verify(token as string, process.env.SECRET_KEY as string);
+    if (!token) {
+      throw new Error("Missing access token");
+    }
+    jwt.verify(token, process.env.SECRET_KEY as string);
 
     res.status(200).json({ ok: true });
-  } catch (error) {
-    if (dbQuery.refToken === refreshToken) {
-      res.status(201).json({
-        token: jwt.sign(
-          { username: username, id: id },
-          process.env.SECRET_KEY as string,
-          { expiresIn: "15m" },
-        ),
-      });
-    } else {
-      res.status(403).json({ ok: false });
-    }
+  } catch {
+    const newToken = jwt.sign(
+      { username: refreshPayload.username, id: refreshPayload.id },
+      process.env.SECRET_KEY as string,
+      { expiresIn: "15m" },
+    );
+    res.cookie("token", newToken, { maxAge: 1000 * 60 * 10 });
+    res.status(201).json({ token: newToken });
   }
 });
 //logging in
@@ -141,8 +164,14 @@ router.post("/login", async (req, res) => {
     },
     data: { refToken: refreshToken },
   });
+  res.cookie("token", token, { maxAge: 1000 * 60 * 10 });
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    sameSite: "strict",
+  });
 
-  res.status(200).json({ ok: true, token: token, refreshToken: refreshToken });
+  res.status(200).json({ ok: true, token: token });
 });
 // router.get("/decode", (req, res) => {
 //   const token = req.headers.authorization.split(" ")[1];
@@ -159,7 +188,9 @@ router.put("/update", auth, async (req, res) => {
     const { username, password, newPassword } = req.body;
 
     // Prefer req.user.id if your `auth` middleware sets it; otherwise fallback to token
-    const token = req.headers.authorization?.split(" ")[1];
+    const token =
+      req.headers.authorization?.split(" ")[1] ||
+      (req.cookies?.token as string | undefined);
     const jwtData = jwt.decode(token as string) as AuthTokenPayload;
 
     const user = await prisma.users.findFirst({ where: { id: jwtData.id } });
@@ -198,5 +229,20 @@ router.put("/update", auth, async (req, res) => {
       .json({ ok: false, message: message || "Server error" });
   }
 });
-
+//logout route
+router.delete("/logout", async (req, res) => {
+  const refreshToken = req.cookies?.refreshToken as string | undefined;
+  if (refreshToken) {
+    await prisma.users.updateMany({
+      where: { refToken: refreshToken },
+      data: { refToken: null },
+    });
+  }
+  res.clearCookie("token");
+  res.clearCookie("refreshToken", {
+    httpOnly: true,
+    sameSite: "strict",
+  });
+  res.status(200).json({ ok: true });
+});
 export default router;

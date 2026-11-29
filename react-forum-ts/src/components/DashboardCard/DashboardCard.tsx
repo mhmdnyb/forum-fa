@@ -16,7 +16,10 @@ function DashboardCard({
 }) {
   const [data, setData] = useState<User>({ username: "", id: 0 });
   useEffect(() => {
-    const api = axios.create({ baseURL: "http://localhost:3000" });
+    const api = axios.create({
+      baseURL: "http://localhost:3000",
+      withCredentials: true,
+    });
     api
       .get("/dashboard", {
         headers: { Authorization: `Bearer ${Cookies.get("token")}` },
@@ -65,8 +68,14 @@ box-content w-36 h-80"
       <button
         className="cursor-pointer text-chrome-text-primary hover:text-chrome-text-primary/70 transition-all hover:bg-chrome-toolbar px-2.5 py-0.5 rounded-full hover:shadow-xs hover:shadow-slate-500/20"
         onClick={() => {
-          Cookies.remove("token");
-          window.location.reload();
+          axios
+            .delete("http://localhost:3000/users/logout", {
+              withCredentials: true,
+            })
+            .finally(() => {
+              Cookies.remove("token");
+              window.location.reload();
+            });
         }}
       >
         Logout

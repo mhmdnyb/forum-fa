@@ -7,7 +7,6 @@ import KeyRound from "../../icons/KeyRound";
 import { Link } from "react-router";
 import { Navigate } from "react-router";
 import { useState } from "react";
-import Cookies from "js-cookie";
 function LoginPage() {
   const [login, setLogin] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -65,14 +64,10 @@ function LoginPage() {
               const data = Object.fromEntries(formdata);
               const api = axios.create({ baseURL: "http://localhost:3000" });
               api
-                .post("/users/login", data)
-                .then((res) => {
+                .post("/users/login", data, { withCredentials: true })
+                .then(() => {
                   toast.success("Welcome!");
                   setLogin(true);
-                  const { token, refreshToken } = res.data;
-
-                  Cookies.set("token", token, { expires: 7 });
-                  Cookies.set("refreshToken", refreshToken, { expires: 14 });
                 })
                 .catch((err) => {
                   toast.error(err.response.data.message);

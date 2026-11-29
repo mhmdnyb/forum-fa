@@ -59,8 +59,10 @@ function UserSettings({ step: _step }: { step: number }) {
 
             const data = Object.fromEntries(form);
 
-            console.log(data);
-            const api = axios.create({ baseURL: "http://localhost:3000" });
+            const api = axios.create({
+              baseURL: "http://localhost:3000",
+              withCredentials: true,
+            });
             api
               .put("/users/update", form, {
                 headers: { Authorization: `Bearer ${Cookie.get("token")}` },

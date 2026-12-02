@@ -3,11 +3,12 @@ import axios from "axios";
 import "./UserSettings.css";
 import Cookie from "js-cookie";
 import toast from "react-hot-toast";
+
 function UserSettings({ step: _step }: { step: number }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <>
-      <h1 className="text-chrome-text-primary text-2xl animate-fade font-bold mb-8">
+    <div>
+      <h1 className="text-chrome-text-primary text-2xl font-bold mb-8">
         Change Account Info
       </h1>
       <form
@@ -43,15 +44,7 @@ function UserSettings({ step: _step }: { step: number }) {
             placeholder="new password"
           />
         </div>
-        <div className="sm:w-70 w-65 ring-1 rounded-full text-[#e8eaed]">
-          <input
-            accept=".jpg, .jpeg, .png, .webp"
-            type="file"
-            name="avatar"
-            id="avatar"
-            className="focus:outline-0 py-2 pl-1 w-full file:bg-lime-600 file:mr-20 file:rounded-full file:px-3 file:py-1.5"
-          />
-        </div>
+
         <button
           onClick={(e) => {
             e.preventDefault();
@@ -92,7 +85,7 @@ function UserSettings({ step: _step }: { step: number }) {
           Change
         </button>
       </form>
-    </>
+    </div>
   );
 }
 export default UserSettings;

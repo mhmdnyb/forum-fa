@@ -10,6 +10,16 @@
       opacity: 1;
     }
   }
+  --animate-fade-delayed: fade-delayed 300ms cubic-bezier(0.22, 1, 0.36, 1)
+    400ms 1 both;
+  @keyframes fade-delayed {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
   --color-chrome-main-bg: #202124;
   --color-chrome-toolbar: #292a2d;
   --color-chrome-surface: #3c4043;

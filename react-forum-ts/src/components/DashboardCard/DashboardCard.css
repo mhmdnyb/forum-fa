@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
 @theme {
+  --animate-slide-from-center: slide-from-center 1s
+    cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+  @keyframes slide-from-center {
+    0% {
+      transform: translateX(calc(var(--spacing) * 80));
+    }
+    100% {
+      transform: translateX(0);
+    }
+  }
   --color-chrome-main-bg: #202124;
   --color-chrome-toolbar: #292a2d;
   --color-chrome-surface: #3c4043;

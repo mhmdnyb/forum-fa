@@ -17,7 +17,7 @@ function SettingTabs({ step }: { step: number }) {
   return (
     <div
       className="flex items-center flex-col gap-y-2 bg-chrome-toolbar rounded sm shadow-xs shadow-black/40 px-5 py-2 
-box-content w-150 h-80"
+box-content w-150 h-80 animate-fade-delayed"
     >
       {handleStep()}
     </div>

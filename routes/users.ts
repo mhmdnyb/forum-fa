@@ -5,7 +5,6 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
 import auth from "../middlewares/auth";
-import Multer from "multer";
 import handlePassword from "../services/handlePassword";
 import handleUsername from "../services/handleUsername";
 
@@ -13,6 +12,11 @@ interface AuthTokenPayload extends jwt.JwtPayload {
   username: string;
   id: number;
 }
+import Multer from "multer";
+import path from "path";
+
+const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const storage = Multer.diskStorage({
   destination: function (req, file, cb) {
@@ -26,8 +30,18 @@ const storage = Multer.diskStorage({
 const upload = Multer({
   storage: storage,
   limits: { fileSize: 5 * 1024 * 1024 },
-}).single("avatar");
-
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (
+      !ALLOWED_EXTENSIONS.has(ext) ||
+      !ALLOWED_MIME_TYPES.has(file.mimetype)
+    ) {
+      cb(new Error("Only .jpg, .jpeg, .png, and .webp files are allowed"));
+      return;
+    }
+    cb(null, true);
+  },
+});
 //create account
 router.post("/signup", async (req, res) => {
   const { username, password, ticket } = req.body;
@@ -177,14 +191,8 @@ router.post("/login", async (req, res) => {
 //   const token = req.headers.authorization.split(" ")[1];
 //   console.log(jwt.decode(token));
 // });
-import util from "util";
-const uploadAsync = util.promisify(upload);
-
 router.put("/update", auth, async (req, res) => {
   try {
-    // 1. Wait for Multer to finish parsing the file and req.body
-    await uploadAsync(req, res);
-
     const { username, password, newPassword } = req.body;
 
     // Prefer req.user.id if your `auth` middleware sets it; otherwise fallback to token
@@ -198,12 +206,12 @@ router.put("/update", auth, async (req, res) => {
       return res.status(404).json({ ok: false, message: "User not found" });
     }
 
-    // 2. Handle username update (avoid sending `res` inside the helper)
+    // 1. Handle username update
     if (username) {
       await handleUsername(username, jwtData.id, res);
     }
 
-    // 3. Handle password update only when both fields are present
+    // 2. Handle password update only when both fields are present
     if (password && newPassword) {
       const doesPasswordMatch = await bcrypt.compare(password, user.password);
       if (!doesPasswordMatch) {
@@ -214,19 +222,65 @@ router.put("/update", auth, async (req, res) => {
       await handlePassword(user, newPassword, jwtData.id, res);
     }
 
-    // 4. Send a single response once all operations succeed
+    // 3. Send a single response once all operations succeed
     return res.status(201).json({
       ok: true,
       message: "Profile updated successfully",
     });
   } catch (err) {
-    if (err instanceof Multer.MulterError) {
-      return res.status(400).json({ ok: false, message: err.message });
-    }
     const message = err instanceof Error ? err.message : "Server error";
     return res
       .status(500)
       .json({ ok: false, message: message || "Server error" });
+  }
+});
+const uploadSinglePfp = upload.single("pfp");
+
+const uploadPfpMiddleware: express.RequestHandler = (req, res, next) => {
+  uploadSinglePfp(req, res, (err) => {
+    if (err instanceof Multer.MulterError) {
+      const message =
+        err.code === "LIMIT_FILE_SIZE"
+          ? "File size exceeds the 5MB limit"
+          : err.message;
+      res.status(400).json({ ok: false, message });
+      return;
+    }
+    if (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to upload file";
+      res.status(400).json({ ok: false, message });
+      return;
+    }
+
+    if (!req.file) {
+      res.status(400).json({ ok: false, message: "No file uploaded" });
+      return;
+    }
+
+    next();
+  });
+};
+
+router.put("/upload", uploadPfpMiddleware, async (req, res) => {
+  const token = req.cookies?.token as string | undefined;
+  const file = req.file;
+  const user = token ? (jwt.decode(token) as AuthTokenPayload | null) : null;
+  if (!user || typeof user.id !== "number") {
+    return res.status(403).json({ ok: false, message: "Unauthorized" });
+  }
+
+  try {
+    await prisma.users.update({
+      where: { id: user.id },
+      data: { Image: file?.filename },
+    });
+    return res.status(200).json({ ok: true, filename: file?.filename });
+  } catch (error) {
+    console.log(error);
+    return res
+      .status(500)
+      .json({ ok: false, message: "Failed to update profile image" });
   }
 });
 //logout route
